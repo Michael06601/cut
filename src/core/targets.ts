@@ -33,10 +33,6 @@ const DOCTOR: ConditionId[] = ['heart', 'chestpain', 'fainting', 'bp', 'diabetes
 export const needsDoctor = (p: Pick<Profile, 'conditions' | 'otherCondition'>) =>
   p.conditions.some((c) => DOCTOR.includes(c)) || p.otherCondition.trim() !== '';
 
-/**
- * Daily targets. `maintenanceOverride` replaces the formula once the app has
- * measured the real figure from logs.
- */
 export function calcTargets(p: Profile, maintenanceOverride?: number): Targets {
   const notes: string[] = [];
   const resting = restingKcal(p.sex, p.weightKg, p.heightCm, p.age);
@@ -82,7 +78,6 @@ export function calcTargets(p: Profile, maintenanceOverride?: number): Targets {
   };
 }
 
-/** Returns a message when the goal cannot be accepted, otherwise null. */
 export function goalProblem(goalKg: number, weightKg: number, heightCm: number, show: (kg: number) => string): string | null {
   if (!(goalKg > 0)) return 'Enter a goal weight.';
   const low = lowestGoalKg(heightCm);

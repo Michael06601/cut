@@ -3,7 +3,6 @@ const { withAppBuildGradle, withGradleProperties } = require('expo/config-plugin
 // Windows stops at 260 characters. CMake only shortens object paths by default when it targets Windows itself.
 const SHORT_PATHS = 'externalNativeBuild { cmake { arguments "-DCMAKE_OBJECT_PATH_MAX=240" } }';
 
-/** Keeps Gradle inside the memory of a 16 GB laptop and keeps native build paths short enough for Windows. */
 module.exports = (config) => {
   config = withAppBuildGradle(config, (c) => {
     if (!c.modResults.contents.includes(SHORT_PATHS)) {

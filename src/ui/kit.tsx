@@ -1,5 +1,5 @@
-import React, { ReactNode, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Pressable, ScrollView, StyleProp, Text, TextInput, TextInputProps, TextStyle, View, ViewStyle } from 'react-native';
+import React, { ReactNode, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Animated, Easing, KeyboardAvoidingView, Pressable, ScrollView, StyleProp, Text, TextInput, TextInputProps, TextStyle, View, ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path, Polygon } from 'react-native-svg';
 import * as Haptics from 'expo-haptics';
@@ -50,6 +50,13 @@ export const Chip = ({ label, on, onPress }: { label: string; on?: boolean; onPr
   </Pressable>
 );
 export const Chips = ({ children }: { children: ReactNode }) => <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{children}</View>;
+export function ChipRow({ children, at = 0 }: { children: ReactNode; at?: number }) {
+  const ref = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  return (
+    <ScrollView ref={ref} horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ marginHorizontal: -16, flexGrow: 0 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}
+      onContentSizeChange={(w) => ref.current?.scrollTo({ x: at * w - 60, animated: false })}>{children}</ScrollView>
+  );
+}
 export const Card = ({ children, style, onPress }: { children: ReactNode; style?: StyleProp<ViewStyle>; onPress?: () => void }) => {
   const s: ViewStyle = { backgroundColor: C.card, borderRadius: 18, padding: 16, gap: 10 };
   return onPress ? <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [s, { opacity: pressed ? 0.7 : 1 }, style]}>{children}</Pressable> : <View style={[s, style]}>{children}</View>;
@@ -75,14 +82,15 @@ export function Field({ label, hint, unit, big, error, ...p }: TextInputProps & 
   );
 }
 
-/** A bar whose fill ends in a slanted cut. */
 export function CutBar({ value, max, color = C.mango, h = 14 }: { value: number; max: number; color?: string; h?: number }) {
   const [w, setW] = useState(0);
-  const over = max > 0 && value > max;
-  const x = Math.min(1, Math.max(0, max > 0 ? value / max : 0)) * w, s = Math.min(h * 0.7, x);
+  const over = max > 0 && value > max, part = Math.min(1, Math.max(0, max > 0 ? value / max : 0));
+  const slide = useRef(new Animated.Value(0)).current, full = w + h * 0.7;
+  useEffect(() => { Animated.timing(slide, { toValue: part, duration: 450, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(); }, [part]);
   return (
     <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ height: h, borderRadius: 4, overflow: 'hidden', backgroundColor: C.raised }}>
-      {w > 0 ? <Svg width={w} height={h}><Polygon points={`0,0 ${over ? w : x},0 ${over ? w : x - s},${h} 0,${h}`} fill={over ? C.red : color} /></Svg> : null}
+      {w > 0 ? <Animated.View style={{ width: full, height: h, transform: [{ translateX: slide.interpolate({ inputRange: [0, 1], outputRange: [-full, 0] }) }] }}>
+        <Svg width={full} height={h}><Polygon points={`0,0 ${full},0 ${w},${h} 0,${h}`} fill={over ? C.red : color} /></Svg></Animated.View> : null}
     </View>
   );
 }
@@ -106,7 +114,7 @@ export function Page({ title, onBack, right, children, foot, scroll = true }: { 
 }
 export const MacroRow = ({ m, dp = 0 }: { m: { k: number; p: number; f: number; c: number }; dp?: number }) => (
   <View style={{ flexDirection: 'row' }}>
-    {([['kcal', m.k, C.mango, ''], ['Protein', m.p, C.red, 'g'], ['Carbs', m.c, C.sky, 'g'], ['Fat', m.f, C.plum, 'g']] as const).map(([l, v, col, u]) => (
+    {([['kcal', m.k, C.mango, ''], ['Protein', m.p, C.leaf, 'g'], ['Carbs', m.c, C.sky, 'g'], ['Fat', m.f, C.plum, 'g']] as const).map(([l, v, col, u]) => (
       <View key={l} style={{ flex: 1 }}>
         <Num style={{ fontSize: 24, lineHeight: 30, color: col }}>{l === 'kcal' ? Math.round(v) : +v.toFixed(dp || (v < 10 ? 1 : 0))}{u}</Num>
         <Dim style={{ fontSize: 13 }}>{l}</Dim>

@@ -3,7 +3,7 @@ import { BackHandler, View } from 'react-native';
 import { calcTargets, goalProblem, lowestGoalKg, needsDoctor } from '../core/targets';
 import { ACTIVITY, ActivityId, ALLERGIES, CONDITIONS, EQUIPMENT, Profile } from '../core/types';
 import { cmToFtIn, ftInToCm, kgToLb, lbToKg, money, parseNum, showWeight } from '../core/units';
-import { Btn, Card, Chip, Chips, Dim, Field, H1, H2, Num, Page, T, Warn } from '../ui/kit';
+import { Btn, Card, Chip, Chips, CutBar, Dim, Field, H1, H2, Num, Page, T, Warn } from '../ui/kit';
 import { restoreFromFile } from '../ui/restoreFile';
 import { C } from '../ui/theme';
 
@@ -68,6 +68,7 @@ export function ProfileForm({ start, onDone, onBack }: { start: Profile | null; 
   return (
     <Page key={step} title={steps[step]} onBack={step > 0 || onBack ? back : undefined} right={<Dim style={{ paddingRight: 14 }}>{step + 1} of 5</Dim>}
       foot={<Btn label={step === 4 ? (start ? 'Save changes' : 'Start') : 'Continue'} onPress={next} />}>
+      <CutBar value={step + 1} max={5} h={8} />
       {step === 0 && <>
         {!start && <H1 style={{ fontSize: 34, lineHeight: 39 }}>Let’s work out your numbers.</H1>}
         {!start && <Dim>Everything you enter stays on this phone.</Dim>}
@@ -130,7 +131,7 @@ export function TargetSummary({ p }: { p: Profile }) {
       <Dim>Eat each day</Dim>
       <Num style={{ fontSize: 54, lineHeight: 60, color: C.mango }}>{t.kcal.toLocaleString('en')} kcal</Num>
       <View style={{ flexDirection: 'row', gap: 18 }}>
-        {([['Protein', t.protein, C.red], ['Carbs', t.carbs, C.sky], ['Fat', t.fat, C.plum]] as const).map(([l, v, c]) => <View key={l}><Num style={{ color: c, fontSize: 24 }}>{v} g</Num><Dim>{l}</Dim></View>)}
+        {([['Protein', t.protein, C.leaf], ['Carbs', t.carbs, C.sky], ['Fat', t.fat, C.plum]] as const).map(([l, v, c]) => <View key={l}><Num style={{ color: c, fontSize: 24 }}>{v} g</Num><Dim>{l}</Dim></View>)}
       </View>
     </Card>
     <Card>

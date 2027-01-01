@@ -1,7 +1,3 @@
-/**
- * Short, general coaching notes. Coach answers from these, and shows them as
- * written when the model is off or its reply fails the check.
- */
 export type Note = { on: RegExp; text: string };
 export const NOTES: Note[] = [
   { on: /hungry|hunger|starving|craving|full(er|ness)?\b|filling/i, text: 'Hunger usually drops when each meal has protein, beans or vegetables, and a big portion of low-calorie food such as cabbage, ugu or okra. Drink water first, sleep enough, and keep your meals at regular times. If you are very hungry for days, eat at your maintenance calories for a day and carry on.' },

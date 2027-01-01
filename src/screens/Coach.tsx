@@ -1,15 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, View } from 'react-native';
 import { useKeepAwake } from 'expo-keep-awake';
 import { addMacros, macrosFor, nameOf } from '../core/food';
 import { CoachState, parseMeal, Parsed } from '../core/coach';
 import { SLOTS, Slot } from '../core/types';
-import { dayKey, parseNum, weekStart, addDays } from '../core/units';
-import { all, db, run, useLive } from '../data/db';
-import { addLog, dayLog, getFoods, getPrices, getProfile, getSearch, getTargets, weekMoney } from '../data/store';
+import { dayKey, parseNum, weekStart, addDays, whole } from '../core/units';
+import { all, db, one, run, useLive } from '../data/db';
+import { addLog, dayLog, getFoods, getPrices, getProfile, getSearch, getTargets, stamp, undoLog, weekMoney } from '../data/store';
 import { ask, brainState, importBrain, stop, unpackBrain } from '../ai/engine';
-import { Btn, Card, Chip, Chips, Dim, Field, H2, IconBtn, Page, T, Warn } from '../ui/kit';
+import { Btn, Card, Chip, ChipRow, Chips, Dim, Field, H2, IconBtn, Page, T, Warn } from '../ui/kit';
 import { picker, SLOT_NAME, slotNow, useNav } from '../ui/nav';
+import { toast } from '../ui/toast';
 import { C } from '../ui/theme';
 
 type Msg = { id: number; who: 'me' | 'ai' | 'app' | 'safety'; text: string };
@@ -21,9 +22,10 @@ function snapshot(): CoachState {
 const STARTERS = ['What should I eat next?', 'How do I get more protein cheaply?', 'I feel hungry all the time. What helps?', 'Walking or running first?'];
 
 export function CoachTab() {
-  const [mode, setMode] = useState<'ask' | 'log'>('ask');
+  const [mode, setMode] = useState<'ask' | 'log'>('ask'), any = useLive(() => all('SELECT 1 FROM chat LIMIT 1')).length > 0;
+  const clear = () => Alert.alert('Clear this chat?', 'Your questions and the answers will be deleted from this phone.', [{ text: 'Keep' }, { text: 'Clear', style: 'destructive', onPress: () => { stop(); run('DELETE FROM chat'); } }]);
   return (
-    <Page scroll={false} title="Coach">
+    <Page scroll={false} title="Coach" right={mode === 'ask' && any ? <IconBtn name="bin" label="Clear chat" color={C.dim} onPress={clear} /> : undefined}>
       <View style={{ paddingHorizontal: 16, paddingBottom: 10 }}><Chips><Chip label="Ask" on={mode === 'ask'} onPress={() => setMode('ask')} /><Chip label="Log by typing" on={mode === 'log'} onPress={() => setMode('log')} /></Chips></View>
       {mode === 'ask' ? <Ask /> : <TypeLog />}
     </Page>
@@ -37,9 +39,10 @@ function Ask() {
   const send = async (text: string) => {
     const t = text.trim(); if (!t || busy) return;
     setQ(''); setLive('');
-    run('INSERT INTO chat (who, text, at) VALUES (?,?,?)', 'me', t, new Date().toISOString());
+    const mine = run('INSERT INTO chat (who, text, at) VALUES (?,?,?)', 'me', t, new Date().toISOString());
     const a = await ask(snapshot(), t, setLive);
-    run('INSERT INTO chat (who, text, at) VALUES (?,?,?)', a.from, a.text, new Date().toISOString());
+    // The chat may have been cleared while the answer was being written.
+    if (one('SELECT 1 AS x FROM chat WHERE id = ?', mine.lastInsertRowId)) run('INSERT INTO chat (who, text, at) VALUES (?,?,?)', a.from, a.text, new Date().toISOString());
     setLive(null);
   };
   const prepare = async (how: () => Promise<unknown>) => {
@@ -63,6 +66,7 @@ function Ask() {
           <Chips>{STARTERS.map((s) => <Chip key={s} label={s} onPress={() => send(s)} />)}</Chips></>}
       </View>}
       renderItem={({ item }) => <Bubble who={item.who} text={item.text} />} />
+    {list.length > 0 && !busy && !q && <View style={{ paddingHorizontal: 16, paddingBottom: 8 }}><ChipRow>{STARTERS.map((s) => <Chip key={s} label={s} onPress={() => send(s)} />)}</ChipRow></View>}
     <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderTopWidth: 1, borderTopColor: C.line }}>
       <View style={{ flex: 1 }}><Field value={q} onChangeText={setQ} placeholder="Ask about food or your plan" maxLength={300} onSubmitEditing={() => send(q)} returnKeyType="send" /></View>
       {busy ? <IconBtn name="stop" label="Stop" color={C.red} onPress={() => { stop(); }} /> : <IconBtn name="send" label="Send" color={C.mango} onPress={() => send(q)} />}
@@ -83,19 +87,18 @@ function Bubble({ who, text, wait }: { who: Msg['who']; text: string; wait?: boo
 
 function TypeLog() {
   const nav = useNav();
-  const [text, setText] = useState(''), [slot, setSlot] = useState<Slot>(slotNow()), [rows, setRows] = useState<(Parsed & { g: string })[] | null>(null), [saved, setSaved] = useState(false);
+  const [text, setText] = useState(''), [slot, setSlot] = useState<Slot>(slotNow()), [rows, setRows] = useState<(Parsed & { g: string })[] | null>(null);
   const alive = useRef(true); useEffect(() => () => { alive.current = false; }, []);
-  const read = () => { setSaved(false); setRows(parseMeal(text, getSearch()).map((r) => ({ ...r, g: r.grams ? String(r.grams) : '' }))); };
+  const read = () => { setRows(parseMeal(text, getSearch()).map((r) => ({ ...r, g: r.grams ? String(r.grams) : '' }))); };
   const good = rows?.filter((r) => r.food && parseNum(r.g) > 0) ?? [], ready = !!rows?.length && good.length === rows.length;
   const total = addMacros(good.map((r) => macrosFor(r.food!, parseNum(r.g))));
-  const save = () => { db.withTransactionSync(() => good.forEach((r) => addLog(dayKey(), slot, r.food!, parseNum(r.g), r.est))); setRows(null); setText(''); setSaved(true); };
+  const save = () => { const at = stamp(); db.withTransactionSync(() => good.forEach((r) => addLog(dayKey(), slot, r.food!, parseNum(r.g), r.est, at))); setRows(null); setText(''); toast(`Added to ${SLOT_NAME[slot].toLowerCase()}.`, () => undoLog(at)); };
   const change = (n: number) => { picker.done = (id) => { picker.done = null; const f = getFoods().get(id); if (f && alive.current) setRows((o) => o!.map((r, i) => (i === n ? { ...r, food: f } : r))); }; nav.navigate('PickFood', { title: 'Choose the food' }); };
   return (
     <FlatList data={rows ?? []} keyExtractor={(_, i) => String(i)} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingTop: 4, gap: 12, paddingBottom: 30 }}
       ListHeaderComponent={<View style={{ gap: 12 }}>
-        <Field label="What did you eat?" value={text} onChangeText={(v) => { setText(v); setRows(null); setSaved(false); }} multiline placeholder="200g boiled rice, 150g boiled beans and 2 boiled eggs" />
+        <Field label="What did you eat?" value={text} onChangeText={(v) => { setText(v); setRows(null); }} multiline placeholder="200g boiled rice, 150g boiled beans and 2 boiled eggs" />
         <Btn label="Read it" disabled={text.trim().length < 3} onPress={read} />
-        {saved && <T style={{ color: C.leaf }}>Added to {SLOT_NAME[slot].toLowerCase()}.</T>}
         {rows && !rows.length && <Warn>I could not find a food in that. Try “200g boiled rice”.</Warn>}
         {rows && rows.length > 0 && <Dim>Check each food and weight before you save. Tap a name to change it.</Dim>}
       </View>}
@@ -111,6 +114,6 @@ function TypeLog() {
         </Card>)}
       ListFooterComponent={rows && rows.length > 0 ? <View style={{ gap: 12 }}>
         <Chips>{SLOTS.map((s) => <Chip key={s} label={SLOT_NAME[s]} on={s === slot} onPress={() => setSlot(s)} />)}</Chips>
-        <Btn label={`Save ${Math.round(total.k)} kcal`} disabled={!ready} onPress={save} /></View> : undefined} />
+        <Btn label={`Save ${whole(total.k)} kcal`} disabled={!ready} onPress={save} /></View> : undefined} />
   );
 }

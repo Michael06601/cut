@@ -6,15 +6,19 @@ An Android app for losing fat on a budget. Log food, enter the prices you pay, g
 
 ## Status
 
-Version 0.1.0 has the food half of the app. Running, strength training and progress tracking are planned and not built yet. It has been tested on an Android emulator, not yet on many real phones.
+Version 0.2.0 has the food half of the app and a weight chart. Running and strength training are planned and not built yet. This version has been tested on an Android emulator, and the one before it also on a phone.
 
 ## Features
 
 - Food log with 5,638 foods, including 896 from West Africa
+- Week at a glance: seven days of calories against your target
 - Your own prices, so every meal shows its cost
 - Calorie and protein targets worked out from your profile, with safe lower limits
 - Meal plans for a day or a week that fit your calories, allergies, kitchen and budget
+- Planned meals show on the day, ready to log with one tap
 - Shopping list and cheaper swaps
+- Weight log with a chart towards your goal
+- Undo after you add or remove food
 - Your own recipes, with raw-to-cooked weight handled
 - Coach that answers from your own log, on the phone
 - Backup and restore to a file
@@ -24,7 +28,7 @@ There is no account, server or API key.
 
 ## Install
 
-Download `Cut-full.apk` from [Releases](../../releases) and open it on an Android phone. It is about 860 MB because the AI model is inside. Keep about 3 GB free. In the app, open **Coach** and tap **Turn it on** once.
+There is no ready-made download yet, so [build it](#build) first. Then open `Cut-full.apk` on an Android phone. It is about 860 MB because the AI model is inside. Keep about 3 GB free. In the app, open **Coach** and tap **Turn it on** once.
 
 `Cut-update.apk` is the same app without the model. Install it over an older version to update.
 
@@ -66,4 +70,4 @@ bash scripts/build.sh # out/Cut-full.apk and out/Cut-update.apk
 The code is under the [MIT License](LICENSE). These parts have their own terms:
 
 - **Food data** (`src/data/foods.json`): adapted from Vincent A. et al., *FAO/INFOODS Food Composition Table for Western Africa (2019)*, Rome, FAO, and from USDA FoodData Central, SR Legacy (public domain). Names were shortened, and USDA carbohydrate has fibre taken off. The file is shared under [CC BY-NC-SA 3.0 IGO](https://creativecommons.org/licenses/by-nc-sa/3.0/igo/), so it cannot be used in a paid app. FAO does not endorse this app.
-- **AI model**: LFM2.5 1.2B Instruct by Liquid AI, converted to a smaller Q4_0 file, under the [LFM Open License v1.0](licenses/LFM-1.0.txt). It is in the release download, not in this repository.
+- **AI model**: LFM2.5 1.2B Instruct by Liquid AI, converted to a smaller Q4_0 file, under the [LFM Open License v1.0](licenses/LFM-1.0.txt). It is packed into `Cut-full.apk` and is not in this repository.

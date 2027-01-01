@@ -2,22 +2,23 @@ import React, { useState } from 'react';
 import { Alert, View } from 'react-native';
 import { Directory, File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
-import { dayKey, dayLabel, showWeight } from '../core/units';
+import { dayKey, dayLabel } from '../core/units';
 import { all, dump, getKv, setKv, useLive, wipe } from '../data/db';
 import { getProfile, reloadFoods, saveProfile } from '../data/store';
 import { Btn, Card, Chip, Chips, Dim, H2, Line, Page, T, Warn } from '../ui/kit';
 import { useNav } from '../ui/nav';
 import { restoreFromFile } from '../ui/restoreFile';
 import { ProfileForm, TargetSummary } from './ProfileForm';
+import { WeightCard } from './Weight';
 
 type T1 = { id: number; day: string; kcal: number; protein: number; why: string };
 export function YouTab() {
   const nav = useNav(), p = useLive(getProfile)!, hist = useLive(() => all<T1>('SELECT id, day, kcal, protein, why FROM targets ORDER BY id DESC LIMIT 6')), theme = useLive(() => getKv<string>('theme') ?? 'dark');
   return (
     <Page title="You">
+      <WeightCard />
       <TargetSummary p={p} />
-      <Card><H2>Profile</H2><T>{showWeight(p.weightKg, p.units)} now, {showWeight(p.goalKg, p.units)} goal</T><Dim>Blood group {p.bloodGroup}, saved for your records only.</Dim>
-        <Btn kind="soft" label="Update weight or profile" onPress={() => nav.navigate('EditProfile')} /></Card>
+      <Btn kind="soft" label="Edit my profile" onPress={() => nav.navigate('EditProfile')} />
       {hist.length > 1 && <Card><H2>Target changes</H2>{hist.map((h) => <View key={h.id}><T>{dayLabel(h.day)}: {h.kcal.toLocaleString('en')} kcal, {h.protein} g protein</T><Dim>{h.why}</Dim></View>)}</Card>}
       <Card><H2>Look</H2><Chips><Chip label="Dark" on={theme === 'dark'} onPress={() => { setKv('theme', 'dark'); }} /><Chip label="Light" on={theme === 'light'} onPress={() => { setKv('theme', 'light'); }} /></Chips></Card>
       <Btn kind="soft" label="Back up or restore" onPress={() => nav.navigate('Backup')} />

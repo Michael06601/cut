@@ -6,13 +6,16 @@ import { EGG_G } from '../core/meals';
 import { Food, FoodState, Slot, SLOTS } from '../core/types';
 import { money, parseNum } from '../core/units';
 import { one, useLive } from '../data/db';
-import { addLog, addQuick, Entry, favs, foodCost, getFoods, getProfile, lastGrams, removeLog, saveCustomFood, sourceOf, toggleFav, updateLog } from '../data/store';
+import { addLog, addQuick, Entry, favs, foodCost, getFoods, getProfile, lastGrams, removeLog, restoreLog, saveCustomFood, sourceOf, toggleFav, undoLog, updateLog } from '../data/store';
 import { Btn, Card, Chip, Chips, Dim, Field, H2, IconBtn, MacroRow, Page, T, Warn } from '../ui/kit';
 import { Routes, SLOT_NAME, useNav } from '../ui/nav';
+import { toast } from '../ui/toast';
 import { C } from '../ui/theme';
 import { STATE_LABEL } from './Food';
 
-/** Everyday portion sizes. Rough by nature, so entries made with them are marked as estimates. */
+function remove(e: Entry) { removeLog(e.id); toast(`${e.name} removed.`, () => restoreLog(e)); }
+const added = (at: string, name: string, slot: Slot) => toast(`${name} added to ${SLOT_NAME[slot].toLowerCase()}.`, () => undoLog(at));
+
 function portions(f: Food): [string, number][] {
   if (/^Egg|^Omelette/.test(nameOf(f))) return [['1 egg', EGG_G], ['2 eggs', EGG_G * 2], ['3 eggs', EGG_G * 3]];
   if (/bread|roll/i.test(f.n)) return [['1 slice', 30], ['2 slices', 60], ['4 slices', 120]];
@@ -42,7 +45,7 @@ export function LogFood() {
     : base ?? null;
   if (!f) return <Page title="Food" onBack={() => nav.goBack()}><Warn>This food is no longer in the app.</Warn></Page>;
   if (entry && !entry.grams) return (
-    <Page title={entry.name} onBack={() => nav.goBack()} foot={<Btn kind="danger" icon="bin" label="Remove" onPress={() => { nav.goBack(); removeLog(entry.id); }} />}>
+    <Page title={entry.name} onBack={() => nav.goBack()} foot={<Btn kind="danger" icon="bin" label="Remove" onPress={() => { nav.goBack(); remove(entry); }} />}>
       <Card><MacroRow m={entry} /><Dim>Entered as calories only.</Dim></Card>
     </Page>
   );
@@ -50,9 +53,9 @@ export function LogFood() {
   const forms = entry || f.i[0] !== 'F' ? [] : uniqueForms([...foods.values()].filter((x) => x.i === root || x.r === root), id);
   const grams = parseNum(g), ok = grams > 0 && grams <= 5000, m = entry && grams === entry.grams ? entry : macrosFor(f, ok ? grams : 0), hit = allergyHit(f, p);
   const cost = ok ? (entry ? (entry.cost === null ? null : (entry.cost * grams) / entry.grams!) : foodCost(id, grams)) : null;
-  const save = () => { if (entry) updateLog(entry, grams, slot); else addLog(params.day, slot, f, grams, est); nav.popTo('Tabs'); };
+  const save = () => { if (entry) updateLog(entry, grams, slot); else added(addLog(params.day, slot, f, grams, est), nameOf(f), slot); nav.popTo('Tabs'); };
   return (
-    <Page title={nameOf(f)} onBack={() => nav.goBack()} right={entry ? <IconBtn name="bin" label="Remove" color={C.red} onPress={() => { nav.goBack(); removeLog(entry.id); }} /> : <IconBtn name="star" label={fav ? 'Remove from favourites' : 'Add to favourites'} color={C.mango} fill={fav ? C.mango : 'none'} onPress={() => toggleFav(id)} />}
+    <Page title={nameOf(f)} onBack={() => nav.goBack()} right={entry ? <IconBtn name="bin" label="Remove" color={C.red} onPress={() => { nav.goBack(); remove(entry); }} /> : <IconBtn name="star" label={fav ? 'Remove from favourites' : 'Add to favourites'} color={C.mango} fill={fav ? C.mango : 'none'} onPress={() => toggleFav(id)} />}
       foot={<Btn label={entry ? 'Save' : `Add to ${SLOT_NAME[slot].toLowerCase()}`} disabled={!ok} onPress={save} />}>
       {hit && <Warn>You listed an allergy that matches this food: {hit}.</Warn>}
       {forms.length > 1 && <View style={{ gap: 8 }}><T style={{ fontWeight: '600' }}>How did you weigh it?</T>
@@ -67,7 +70,6 @@ export function LogFood() {
     </Page>
   );
 }
-/** One chip for each way of weighing. The food already picked wins when two share a label. */
 function uniqueForms(list: Food[], id: string) {
   const by = new Map<string, Food>();
   for (const x of list) { const l = formLabel(x); if (!by.has(l) || x.i === id) by.set(l, x); }
@@ -86,7 +88,7 @@ export function Quick() {
   const [name, setName] = useState(''), [k, setK] = useState(''), [pr, setPr] = useState('');
   const kn = parseNum(k), pn = pr.trim() === '' ? 0 : parseNum(pr), ok = kn > 0 && kn <= 5000 && pn >= 0 && pn * 4 <= kn * 1.1;
   return (
-    <Page title="Calories only" onBack={() => nav.goBack()} foot={<Btn label="Add" disabled={!ok} onPress={() => { addQuick(params.day, params.slot, name.trim() || 'Quick entry', kn, pn); nav.popTo('Tabs'); }} />}>
+    <Page title="Calories only" onBack={() => nav.goBack()} foot={<Btn label="Add" disabled={!ok} onPress={() => { const what = name.trim() || 'Quick entry'; added(addQuick(params.day, params.slot, what, kn, pn), what, params.slot); nav.popTo('Tabs'); }} />}>
       <Dim>For packets and restaurant food that show their calories. It is saved as an estimate, without carbs or fat.</Dim>
       <Field big autoFocus value={k} onChangeText={setK} keyboardType="number-pad" unit="kcal" placeholder="0" accessibilityLabel="Calories" />
       <Field label="Protein, if you know it" value={pr} onChangeText={setPr} keyboardType="decimal-pad" unit="g" error={pn * 4 > kn * 1.1 ? 'That is more protein than those calories can hold.' : null} />

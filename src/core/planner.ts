@@ -8,7 +8,6 @@ export type PlanDay = { meals: PlanMeal[] };
 export type Plan = { created: string; start: string; days: PlanDay[] };
 export type PlanTarget = { kcal: number; protein: number; dailyBudget: number };
 
-/** Small seeded generator, so a plan can be repeated in tests. */
 export function rng(seed: number) {
   let a = seed >>> 0;
   return () => {
@@ -21,6 +20,10 @@ export function rng(seed: number) {
 
 export const itemsMacros = (items: PlanItem[], foods: FoodIndex): Macros =>
   addMacros(items.map((i) => macrosFor(foods.get(i.id)!, i.g)));
+
+/** A plan can be older than an allergy, so saved meals are checked again before they are shown. */
+export const mealAllergy = (m: PlanMeal, p: Profile, foods: FoodIndex): string | null =>
+  m.items.map((i) => allergyHit(foods.get(i.id)!, p)).find(Boolean) ?? null;
 
 /** `known` adds up only priced foods. `missing` lists the rest, so a partial total is never shown as complete. */
 export function itemsCost(items: { id: string; g: number }[], prices: Prices, foods: FoodIndex) {
@@ -48,7 +51,6 @@ const roundG = (id: string, g: number) => {
 };
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
-/** Scales the protein foods and the energy foods of a day so it lands on the calorie and protein targets. */
 export function fitDay(meals: { slot: Slot; meal: Meal }[], t: PlanTarget, foods: FoodIndex): PlanDay {
   const sum = (role: Role) => addMacros(meals.flatMap((m) => m.meal.items).filter((i) => i.role === role).map((i) => macrosFor(foods.get(i.id)!, i.g)));
   const X = sum('X'), P = sum('P'), E = sum('E');
@@ -67,10 +69,6 @@ export function fitDay(meals: { slot: Slot; meal: Meal }[], t: PlanTarget, foods
 const pick = <T,>(a: T[], r: () => number) => a[Math.floor(r() * a.length)];
 const SLOT_ORDER: Slot[] = ['breakfast', 'lunch', 'dinner', 'snack'];
 
-/**
- * Tries many combinations for each day and keeps the best one. A lower score is
- * better: far from the targets, over budget, repeated or needing new ingredients all add to it.
- */
 export function makePlan(p: Profile, t: PlanTarget, days: number, start: string, prices: Prices, foods: FoodIndex, seed: number, tries = 260): Plan | null {
   const ok = allowedMeals(p, foods);
   const bySlot = SLOT_ORDER.map((s) => ok.filter((m) => m.slots.includes(s)));
@@ -107,7 +105,6 @@ export function makePlan(p: Profile, t: PlanTarget, days: number, start: string,
 }
 
 export type ShopLine = { id: string; eat: number; buy: number; cost: number | null; packs: number | null; packCost: number | null };
-/** Adds up a plan. `buy` includes peel, shells and bones. */
 export function shoppingList(days: PlanDay[], prices: Prices, foods: FoodIndex): ShopLine[] {
   const eat = new Map<string, number>();
   for (const i of days.flatMap((d) => d.meals).flatMap((m) => m.items)) eat.set(i.id, (eat.get(i.id) ?? 0) + i.g);
@@ -120,7 +117,6 @@ export function shoppingList(days: PlanDay[], prices: Prices, foods: FoodIndex):
 }
 
 export type Swap = { from: string; to: string; saves: number };
-/** Cheaper stand-ins that give the same protein (or the same energy), using only prices the user entered. */
 export function cheaperSwaps(plan: Plan, p: Profile, prices: Prices, foods: FoodIndex): Swap[] {
   const lines = shoppingList(plan.days, prices, foods);
   const role = new Map(plan.days.flatMap((d) => d.meals).flatMap((m) => m.items).map((i) => [i.id, i.role]));

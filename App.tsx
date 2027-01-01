@@ -16,9 +16,11 @@ import { PlanTab, Shopping } from './src/screens/Plan';
 import { ProfileForm } from './src/screens/ProfileForm';
 import { PriceEdit, Prices, Recipe, Recipes } from './src/screens/Recipes';
 import { BackupScreen, EditProfile, Sources, YouTab } from './src/screens/You';
+import { WeightScreen } from './src/screens/Weight';
 import { Icon, IconName } from './src/ui/kit';
 import { Routes } from './src/ui/nav';
 import { C, setTheme } from './src/ui/theme';
+import { ToastHost } from './src/ui/toast';
 
 migrate();
 reloadFoods();
@@ -49,7 +51,6 @@ export default function App() {
   const profile = useLive(getProfile);
   const theme = useLive(() => getKv<'dark' | 'light'>('theme') ?? 'dark');
   setTheme(theme);
-  // Refreshes the screens when the app comes back, so a new day shows.
   useEffect(() => { const h = AppState.addEventListener('change', (s) => { if (s === 'active') changed(); }); return () => h.remove(); }, []);
   if (!fonts) return null;
   return (
@@ -62,10 +63,11 @@ export default function App() {
             <Stack.Screen name="AddFood" component={AddFood} /><Stack.Screen name="PickFood" component={PickFood} /><Stack.Screen name="LogFood" component={LogFood} />
             <Stack.Screen name="Quick" component={Quick} /><Stack.Screen name="Copy" component={CopyMeal} /><Stack.Screen name="CustomFood" component={CustomFood} />
             <Stack.Screen name="Recipes" component={Recipes} /><Stack.Screen name="Recipe" component={Recipe} /><Stack.Screen name="Prices" component={Prices} /><Stack.Screen name="Price" component={PriceEdit} />
-            <Stack.Screen name="Shopping" component={Shopping} /><Stack.Screen name="EditProfile" component={EditProfile} /><Stack.Screen name="Backup" component={BackupScreen} /><Stack.Screen name="Sources" component={Sources} />
+            <Stack.Screen name="Shopping" component={Shopping} /><Stack.Screen name="EditProfile" component={EditProfile} /><Stack.Screen name="Weight" component={WeightScreen} /><Stack.Screen name="Backup" component={BackupScreen} /><Stack.Screen name="Sources" component={Sources} />
           </Stack.Navigator>
         </NavigationContainer>
       )}
+      <ToastHost />
     </SafeAreaProvider>
   );
 }

@@ -5,7 +5,6 @@ import { checkReply, COACH_RULES, coachPrompt, CoachState, factLines, plainReply
 export const MODEL = 'brain-lfm25.gguf';
 export const MODEL_BYTES = 695751488;
 const target = () => new File(Paths.document, MODEL);
-/** Only the first install carries the model. Later updates reuse the copy in app storage. */
 const packed = () => new File(Paths.bundle, MODEL);
 
 export type BrainState = 'missing' | 'packed' | 'ready';
@@ -49,7 +48,6 @@ let cancelled = false;
 export function stop() { cancelled = true; try { void ctx?.stopCompletion(); } catch {} }
 
 export type Answer = { text: string; from: 'safety' | 'ai' | 'app' };
-/** Long enough for a slow phone. After this the answer from the user's own numbers stays. */
 const LIMIT_MS = 75000;
 /** `onDraft` gets a correct answer at once. Model text is returned only after checkReply, so it is never shown half done. */
 export async function ask(s: CoachState, q: string, onDraft: (t: string) => void): Promise<Answer> {

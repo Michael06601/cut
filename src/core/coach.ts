@@ -32,13 +32,11 @@ export function safetyReply(q: string): string | null {
   return SAFETY.find(([re]) => re.test(q))?.[1] ?? null;
 }
 
-/** Only a question about choosing the next meal gets meal ideas. */
 const WANTS_MEAL = /what (should|can|do) i (eat|cook|have)|(meal|dinner|lunch|breakfast|snack|food) ideas?|eat (next|now|tonight|today)|suggest|recommend|recipe|(dinner|lunch|breakfast|snack)\?/i;
 const WANTS_NUMBERS = /left|target|calorie|kcal|how (much|many)|remaining|today|so far|enough/i;
 
 const r0 = (n: number) => Math.round(n);
 export type Idea = { name: string; k: number; p: number; cost: number | null; items: string };
-/** Meals scaled to what is left today, best protein first. */
 export function mealIdeas(s: CoachState, count = 3): Idea[] {
   const left = { kcal: s.targets.kcal - s.eaten.k, protein: Math.max(20, s.targets.protein - s.eaten.p) };
   if (left.kcal < 120) return [];
@@ -54,7 +52,6 @@ export function mealIdeas(s: CoachState, count = 3): Idea[] {
 }
 
 const STOP = new Set('what should can could would have with this that from about many much calories calorie kcal protein food foods meal eat eating ate drink tonight today tomorrow morning breakfast lunch dinner snack hit without spending cheap cheaper money good best bad healthy lose losing weight fat burn there will want need does then than some more less into over under when how why who the and for are was were you your not all any get got has had his her its may per run walk exercise workout still help tell give make'.split(' '));
-/** Foods named in the question, so the model can quote real values. */
 export function foodsIn(q: string, search: SearchIndex): Food[] {
   const out: Food[] = [];
   for (const w of q.toLowerCase().split(/[^a-z]+/)) {
@@ -110,7 +107,6 @@ export function checkReply(reply: string, facts: string, currency: string, banne
   return !/\b(supplement|fat burner|diet pill|detox|whey|protein powder)/i.test(reply.replace(/\b(no|not|never|don'?t|without)\b[^.!?]*/gi, ''));
 }
 
-/** Answer without the model: used when it is not loaded or its reply failed the check. */
 export function plainReply(s: CoachState, q: string): string {
   const cur = s.profile.currency, facts = factLines(s, q), foods = facts.filter((f) => f.includes('per 100 g')), notes = notesFor(q);
   const out: string[] = [];
@@ -128,7 +124,6 @@ export function plainReply(s: CoachState, q: string): string {
 }
 
 export type Parsed = { text: string; food: Food | null; grams: number | null; est: boolean };
-/** Reads "200g boiled rice, 2 eggs and 60 grams garri". Anything unclear is returned without a weight. */
 export function parseMeal(text: string, search: SearchIndex): Parsed[] {
   return text.replace(/(\d),(?=\d{3}\b)/g, '$1').split(/,|;|\n|\+|\band\b|\bwith\b|\bthen\b|\bplus\b/i).map((s) => s.trim()).filter((s) => /[a-z]{2}/i.test(s)).map((part) => parsePart(part, search));
 }

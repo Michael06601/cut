@@ -1,13 +1,15 @@
 import React, { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Alert, Pressable, View } from 'react-native';
 import { nameOf } from '../core/food';
 import { PLANNER_FOODS } from '../core/meals';
-import { applySwap, cheaperSwaps, itemsCost, itemsMacros, makePlan, PlanDay, shoppingList } from '../core/planner';
-import { addDays, dayKey, dayLabel, money } from '../core/units';
-import { db, getKv, setKv, useLive } from '../data/db';
-import { addLog, getFoods, getPlan, getPrices, getProfile, getTargets, setPlan } from '../data/store';
-import { Btn, Card, Chip, Chips, Dim, H2, Icon, Line, Num, Page, T, Warn } from '../ui/kit';
+import { applySwap, cheaperSwaps, itemsCost, itemsMacros, makePlan, mealAllergy, PlanDay, shoppingList } from '../core/planner';
+import { planIndex } from '../core/progress';
+import { addDays, dayKey, dayLabel, money, whole } from '../core/units';
+import { getKv, setKv, useLive } from '../data/db';
+import { eatenMeals, eatMeal, getFoods, getPlan, getPrices, getProfile, getTargets, newPlan, replacePlanDay, setPlan, undoLog } from '../data/store';
+import { Btn, Card, Chip, ChipRow, Dim, H2, Icon, IconBtn, Line, Num, Page, T, Warn } from '../ui/kit';
 import { SLOT_NAME, useNav } from '../ui/nav';
+import { toast } from '../ui/toast';
 import { C } from '../ui/theme';
 
 const cost = (c: { known: number; missing: string[] }, cur: string, total: number) =>
@@ -15,38 +17,41 @@ const cost = (c: { known: number; missing: string[] }, cur: string, total: numbe
 
 export function PlanTab() {
   const nav = useNav(), plan = useLive(getPlan), prices = useLive(getPrices), p = useLive(getProfile)!;
-  const [busy, setBusy] = useState(false), [none, setNone] = useState(false), [at, setAt] = useState(0), [done, setDone] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false), [none, setNone] = useState(false), [picked, setPicked] = useState<number | null>(null), eaten = useLive(eatenMeals);
   const foods = getFoods(), t = getTargets(p), today = dayKey();
+  const now = planIndex(plan, today), ended = !!plan && now === null, at = Math.min(picked ?? now ?? 0, (plan?.days.length ?? 1) - 1);
   const priced = PLANNER_FOODS.filter((i) => prices.has(i)).length;
   const target = { kcal: t.kcal, protein: t.protein, dailyBudget: p.weeklyBudget / 7 };
   const make = (days: number) => {
     setBusy(true);
     setTimeout(() => {
       const r = makePlan(p, target, days, today, prices, foods, Date.now());
-      setNone(!r); if (r) { setPlan(r); setAt(0); setDone([]); }
+      setNone(!r); if (r) { newPlan(r); setPicked(null); }
       setBusy(false);
     }, 30);
   };
   const reroll = () => {
     const r = makePlan(p, target, 1, today, prices, foods, Date.now());
-    if (r && plan) { setPlan({ ...plan, days: plan.days.map((d, i) => (i === at ? r.days[0] : d)) }); setDone([]); }
+    if (r && plan) replacePlanDay(at, r.days[0]);
   };
-  const day: PlanDay | undefined = plan?.days[Math.min(at, plan.days.length - 1)];
+  const again = () => Alert.alert('Make a new plan?', 'It replaces this plan and its shopping list. Food you logged stays.', [{ text: 'Keep this one' }, { text: 'Just today', onPress: () => make(1) }, { text: 'Whole week', onPress: () => make(7) }]);
+  const day: PlanDay | undefined = plan?.days[at];
   const items = day?.meals.flatMap((m) => m.items) ?? [], m = itemsMacros(items, foods), c = itemsCost(items, prices, foods);
   const swaps = plan ? cheaperSwaps(plan, p, prices, foods) : [];
   const over = p.weeklyBudget > 0 && c.missing.length === 0 && c.known > target.dailyBudget * 1.03;
   return (
-    <Page title="Meal plan">
-      <View style={{ flexDirection: 'row', gap: 10 }}>
+    <Page title="Meal plan" right={plan && !ended ? <IconBtn name="shuffle" label="Make a new plan" color={C.mango} onPress={again} /> : undefined}>
+      {ended && <T>This plan has ended. Make a new one when you are ready.</T>}
+      {(!plan || ended) && <View style={{ flexDirection: 'row', gap: 10 }}>
         <Btn busy={busy} label="Plan my week" style={{ flex: 1.3 }} onPress={() => make(7)} />
         <Btn busy={busy} kind="soft" label="Just today" style={{ flex: 1 }} onPress={() => make(1)} />
-      </View>
+      </View>}
       {none && <Warn>No meals fit your allergies, dislikes and cooking equipment. Change them in You, then try again.</Warn>}
       {priced < PLANNER_FOODS.length && <Card onPress={() => nav.navigate('Prices')} style={{ flexDirection: 'row', alignItems: 'center' }}>
         <View style={{ flex: 1 }}><T style={{ fontWeight: '700' }}>{priced} of {PLANNER_FOODS.length} food prices entered</T><Dim>Add what you pay, and plans will fit your budget.</Dim></View><Icon name="next" color={C.mango} /></Card>}
       {!plan && !none && <Dim>Builds meals from everyday foods to match your {t.kcal.toLocaleString('en')} kcal, {t.protein} g protein{p.weeklyBudget > 0 ? ` and ${money(p.weeklyBudget, p.currency)} a week` : ''}.</Dim>}
       {plan && day && <>
-        {plan.days.length > 1 && <Chips>{plan.days.map((_, i) => <Chip key={i} label={dayLabel(addDays(plan.start, i))} on={i === at} onPress={() => { setAt(i); setDone([]); }} />)}</Chips>}
+        {plan.days.length > 1 && <ChipRow at={(now ?? 0) / plan.days.length}>{plan.days.map((_, i) => <Chip key={i} label={dayLabel(addDays(plan.start, i))} on={i === at} onPress={() => setPicked(i)} />)}</ChipRow>}
         <Card>
           <View style={{ flexDirection: 'row', gap: 22, flexWrap: 'wrap' }}>
             <View><Num style={{ color: C.mango }}>{Math.round(m.k).toLocaleString('en')}</Num><Dim>kcal</Dim></View>
@@ -59,17 +64,17 @@ export function PlanTab() {
           <Btn kind="soft" icon="shuffle" label="Change this day" onPress={reroll} />
         </Card>
         {day.meals.map((meal, n) => {
-          const mm = itemsMacros(meal.items, foods), mc = itemsCost(meal.items, prices, foods), key = `${at}-${n}`;
-          const mealDay = addDays(plan.start, at);
+          const mm = itemsMacros(meal.items, foods), mc = itemsCost(meal.items, prices, foods), mealDay = addDays(plan.start, at), done = eaten(at, n), hit = mealAllergy(meal, p, foods);
           return (
-            <Card key={key}>
+            <Card key={`${at}-${n}`}>
               <View><Dim>{SLOT_NAME[meal.slot]}</Dim><H2>{meal.name}</H2></View>
+              {hit && <Warn>Do not eat this. You listed an allergy: {hit}. Tap “Change this day” for other meals.</Warn>}
               <View style={{ gap: 4 }}>{meal.items.map((i) => { const f = foods.get(i.id)!; return (
                 <View key={i.id} style={{ flexDirection: 'row', gap: 10 }}><T style={{ width: 92, fontWeight: '700' }}>{f.d === 'Egg' ? `${i.g / 50} egg${i.g > 50 ? 's' : ''}` : `${i.g} g${f.s === 'r' && f.g !== 5 ? ' raw' : ''}`}</T><T style={{ flex: 1 }}>{nameOf(f)}</T></View>); })}</View>
               <Dim>{meal.how}</Dim><Line />
-              <T>{Math.round(mm.k)} kcal, {Math.round(mm.p)} g protein. {cost(mc, p.currency, new Set(meal.items.map((i) => i.id)).size)}</T>
-              <Btn kind="soft" icon={done.includes(key) ? 'check' : 'plus'} disabled={done.includes(key) || mealDay > today} label={done.includes(key) ? 'Logged' : mealDay > today ? `Log this on ${dayLabel(mealDay)}` : 'I ate this'}
-                onPress={() => { db.withTransactionSync(() => meal.items.forEach((i) => addLog(mealDay, meal.slot, foods.get(i.id)!, i.g))); setDone([...done, key]); }} />
+              <T>{whole(mm.k)} kcal, {Math.round(mm.p)} g protein. {cost(mc, p.currency, new Set(meal.items.map((i) => i.id)).size)}</T>
+              <Btn kind="soft" icon={done ? 'check' : 'plus'} disabled={done || !!hit || mealDay > today} label={done ? 'Logged' : mealDay > today ? `Log this on ${dayLabel(mealDay)}` : 'I ate this'}
+                onPress={() => { const entry = eatMeal(at, n); toast(`${meal.name} added to ${SLOT_NAME[meal.slot].toLowerCase()}.`, () => undoLog(entry)); }} />
             </Card>
           );
         })}

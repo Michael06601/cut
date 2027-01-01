@@ -3,7 +3,6 @@ import { File } from 'expo-file-system';
 import { restore } from '../data/db';
 import { getProfile, reloadFoods } from '../data/store';
 
-/** Lets the user pick a backup and puts it on this phone. Asks first when there is something to replace. */
 export async function restoreFromFile(say: (ok: boolean, text: string) => void) {
   try {
     const r = await File.pickFileAsync();

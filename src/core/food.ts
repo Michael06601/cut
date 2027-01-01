@@ -13,13 +13,8 @@ export const indexFoods = (list: Food[]): FoodIndex => new Map(list.map((f) => [
 export type Price = { food_id: string; amount: number; grams: number; label: string; updated: string };
 export type Prices = Map<string, Price>;
 
-/** Price of one gram of the part you eat. */
 export const pricePerGram = (p: Price, f: Food) => p.amount / (p.grams * (f.s === 'c' ? 1 : f.e ?? 1));
 
-/**
- * Cost of a weight of food from the user's own prices, or null when no price is
- * known. A cooked food without a price uses the price of the raw food it came from.
- */
 export function costOf(id: string, grams: number, prices: Prices, foods: FoodIndex): number | null {
   const f = foods.get(id);
   if (!f) return null;
@@ -39,7 +34,6 @@ export const costPer30gProtein = (id: string, prices: Prices, foods: FoodIndex):
 
 export type Ingredient = { food_id: string; grams: number };
 export type RecipeResult = { per100: Macros; total: Macros; cost: number | null; unpriced: string[] };
-/** Per 100 g of the finished dish: ingredient totals divided by the cooked weight. */
 export function recipeResult(items: Ingredient[], cookedGrams: number, prices: Prices, foods: FoodIndex): RecipeResult {
   const known = items.filter((i) => foods.has(i.food_id));
   const total = addMacros(known.map((i) => macrosFor(foods.get(i.food_id)!, i.grams)));
@@ -60,10 +54,8 @@ export type SearchIndex = Row[];
 export const buildSearch = (list: Food[]): SearchIndex =>
   list.map((f) => ({ f, name: norm(nameOf(f)), all: norm(`${f.d ?? ''} ${f.a ?? ''} ${f.n}`) }));
 
-/** Shown before other close matches. */
 const STAPLES = new Set(['F01_037', 'F01_038', 'F01_045', 'F03_027', 'F03_028', 'F08_001', 'F08_002', 'F09_003', 'F07_028', 'F02_020', 'F02_042']);
 const singular = (w: string) => (w.length > 3 && w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w);
-/** Every typed word must start a word in the food's name or its local names. */
 export function searchFoods(index: SearchIndex, query: string, boost: (id: string) => number = () => 0, limit = 40): Food[] {
   const words = norm(query).split(/[^a-z0-9%]+/).filter(Boolean).map(singular);
   if (!words.length) return [];

@@ -33,7 +33,6 @@ export function migrate() {
 
 const listeners = new Set<() => void>();
 export const changed = () => listeners.forEach((f) => f());
-/** Runs a query and runs it again after every change to the database. */
 export function useLive<T>(read: () => T, deps: unknown[] = []): T {
   const [, bump] = useState(0);
   useEffect(() => { const f = () => bump((n) => n + 1); listeners.add(f); return () => { listeners.delete(f); }; }, []);
@@ -56,7 +55,6 @@ export function setKv(key: string, val: unknown) {
 export function dump(): Backup {
   return { app: 'cut', version: BACKUP_VERSION, saved: new Date().toISOString(), tables: Object.fromEntries(TABLES.map((t) => [t, all<Row>(`SELECT * FROM ${t}`)])) };
 }
-/** Replaces everything in one transaction: if any row fails, the old data stays. */
 export function restore(text: string): string | null {
   const r = readBackup(text, TABLES);
   if (!r.ok) return r.why;

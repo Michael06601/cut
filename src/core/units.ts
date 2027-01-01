@@ -11,7 +11,6 @@ export type Units = 'metric' | 'imperial';
 export const showWeight = (kg: number, u: Units, dp = 1) =>
   u === 'metric' ? `${+kg.toFixed(dp)} kg` : `${+kgToLb(kg).toFixed(dp)} lb`;
 
-/** Accepts "1,500", "72.5" and "72,5". Returns NaN for anything else. */
 export function parseNum(s: string): number {
   let t = s.trim().replace(/\s/g, '');
   if (/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(t)) t = t.replace(/,/g, '');
@@ -20,11 +19,12 @@ export function parseNum(s: string): number {
 }
 
 const pad = (n: number) => String(n).padStart(2, '0');
+export const whole = (n: number) => Math.round(n).toLocaleString('en');
+
 /** Local calendar day, not UTC. */
 export const dayKey = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 export const dayDate = (k: string) => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d, 12); };
 export const addDays = (k: string, n: number) => { const d = dayDate(k); d.setDate(d.getDate() + n); return dayKey(d); };
-/** Monday of the week that holds the day. */
 export const weekStart = (k: string) => addDays(k, -((dayDate(k).getDay() + 6) % 7));
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -37,7 +37,9 @@ export function dayLabel(k: string, today = dayKey()) {
 }
 export const weekday = (k: string) => DAYS[dayDate(k).getDay()];
 export function money(n: number, currency: string) {
-  const v = Math.abs(n) >= 100 ? Math.round(n) : Math.round(n * 100) / 100;
-  const s = Math.abs(v).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  // Kobo are not used in practice, so naira are always whole.
+  const whole = currency === '₦' || Math.abs(n) >= 100;
+  const v = whole ? Math.round(n) : Math.round(n * 100) / 100;
+  const s = (Number.isInteger(v) ? String(Math.abs(v)) : Math.abs(v).toFixed(2)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   return `${v < 0 ? '-' : ''}${currency}${s}`;
 }

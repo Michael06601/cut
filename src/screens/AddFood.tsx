@@ -3,11 +3,12 @@ import { FlatList, Pressable, View } from 'react-native';
 import { RouteProp, useRoute } from '@react-navigation/native';
 import { allergyHit, nameOf, searchFoods } from '../core/food';
 import { Food, Slot, SLOTS } from '../core/types';
-import { dayKey, dayLabel } from '../core/units';
+import { dayKey, dayLabel, whole } from '../core/units';
 import { useLive } from '../data/db';
-import { copyMeal, favs, getFoods, getProfile, getSearch, pastMeals, recentFoods, recipes } from '../data/store';
+import { copyMeal, favs, getFoods, getProfile, getSearch, pastMeals, recentFoods, recipes, undoLog } from '../data/store';
 import { Btn, Card, Chip, Chips, Dim, Field, H2, Icon, Page, T, Warn } from '../ui/kit';
 import { picker, Routes, SLOT_NAME, useNav } from '../ui/nav';
+import { toast } from '../ui/toast';
 import { C } from '../ui/theme';
 import { STATE_LABEL } from './Food';
 
@@ -82,8 +83,8 @@ export function CopyMeal() {
       <Chips>{SLOTS.map((s) => <Chip key={s} label={SLOT_NAME[s]} on={s === slot} onPress={() => setSlot(s)} />)}</Chips>
       {!sorted.length && <Warn>Nothing to copy yet. Meals from the last 30 days will show here.</Warn>}
       {sorted.map((m) => (
-        <Card key={m.day + m.slot} onPress={() => { copyMeal(m, params.day, slot); nav.popTo('Tabs'); }} style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <View style={{ flex: 1, gap: 2 }}><H2 style={{ fontSize: 17 }}>{dayLabel(m.day)}, {SLOT_NAME[m.slot].toLowerCase()}</H2><Dim n={2}>{m.names}</Dim><T>{Math.round(m.k)} kcal</T></View>
+        <Card key={m.day + m.slot} onPress={() => { const at = copyMeal(m, params.day, slot); toast(`Meal copied to ${SLOT_NAME[slot].toLowerCase()}.`, () => undoLog(at)); nav.popTo('Tabs'); }} style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <View style={{ flex: 1, gap: 2 }}><H2 style={{ fontSize: 17 }}>{dayLabel(m.day)}, {SLOT_NAME[m.slot].toLowerCase()}</H2><Dim n={2}>{m.names}</Dim><T>{whole(m.k)} kcal</T></View>
           <Icon name="copy" color={C.mango} />
         </Card>
       ))}

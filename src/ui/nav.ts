@@ -16,12 +16,12 @@ export type Routes = {
   Price: { foodId: string };
   Shopping: undefined;
   EditProfile: undefined;
+  Weight: undefined;
   Backup: undefined;
   Sources: undefined;
 };
 export const useNav = () => useNavigation<NativeStackNavigationProp<Routes>>();
 
-/** Hands a picked food back to the screen that asked for it. */
 export const picker: { done: ((id: string) => void) | null } = { done: null };
 export const slotNow = (): Slot => { const h = new Date().getHours(); return h < 11 ? 'breakfast' : h < 16 ? 'lunch' : h < 22 ? 'dinner' : 'snack'; };
 export const SLOT_NAME: Record<Slot, string> = { breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner', snack: 'Snacks' };

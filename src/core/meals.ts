@@ -58,8 +58,6 @@ export const MEALS: Meal[] = [
   { id: 'gardenegg-paste', name: 'Garden egg and groundnuts', slots: ['snack'], items: [x(GARDENEGG, 120), e(NUT, 25)], needs: [], how: 'Eat the garden eggs raw with the nuts on the side.' },
 ];
 
-/** Foods that can stand in for each other in a meal. */
 export const PROTEIN_FOODS = [BEANS, LENTIL, SOYA, EGG, TITUS, KOTE, SARDINE, TINMACK, CHICKEN, BREAST, BEEF, CATFISH, TILAPIA];
 export const ENERGY_FOODS = [RICE, OATS, BREAD, PASTA, GARRI, YAM, UNRIPE, RIPE, SWEETPOT, POTATO];
-/** Every food the planner uses, so prices can be asked for in one list. */
 export const PLANNER_FOODS = [...new Set(MEALS.flatMap((m) => m.items.map((i) => i.id)))];

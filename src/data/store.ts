@@ -4,6 +4,7 @@ import { buildSearch, costOf, FoodIndex, indexFoods, macrosFor, nameOf, Price, P
 import { Plan } from '../core/planner';
 import { calcTargets, Targets } from '../core/targets';
 import { Food, FoodState, Macros, Profile, Slot } from '../core/types';
+import { WeighIn } from '../core/progress';
 import { addDays, dayKey, weekStart } from '../core/units';
 
 const BUNDLED = raw as Food[];
@@ -14,7 +15,6 @@ export const getFoods = () => foods;
 export const getSearch = () => search;
 
 type FoodRow = { id: string; name: string; state: FoodState; k: number; p: number; f: number; c: number; source: string };
-/** Adds the user's foods and recipes to the bundled list. Call after either changes. */
 export function reloadFoods() {
   const mine: Food[] = all<FoodRow>('SELECT * FROM foods').map((r) => ({ i: r.id, n: r.name, g: 15, s: r.state, k: r.k, p: r.p, f: r.f, c: r.c }));
   foods = indexFoods([...BUNDLED, ...mine]);
@@ -44,20 +44,36 @@ export function saveProfile(p: Profile, why: string) {
   if (!old || old.weightKg !== p.weightKg)
     run('INSERT INTO weights (day, kg) VALUES (?, ?) ON CONFLICT(day) DO UPDATE SET kg = excluded.kg', dayKey(), p.weightKg);
 }
+export function saveWeight(kg: number) {
+  run('INSERT INTO weights (day, kg) VALUES (?, ?) ON CONFLICT(day) DO UPDATE SET kg = excluded.kg', dayKey(), kg);
+  saveProfile({ ...getProfile()!, weightKg: kg }, 'Your weight changed.');
+}
+export const weighIns = () => all<WeighIn>('SELECT day, kg FROM weights ORDER BY day');
 export const getTargets = (p: Profile): Targets => calcTargets(p);
 
 export type Entry = Macros & { id: number; day: string; slot: Slot; food_id: string | null; name: string; state: FoodState; grams: number | null; cost: number | null; est: number; at: string };
 export const dayLog = (day: string) => all<Entry>('SELECT * FROM log WHERE day = ? ORDER BY id', day);
-/** Values are copied into the entry, so later edits to a food never change past days. */
-export function addLog(day: string, slot: Slot, food: Food, grams: number, est = false) {
+export const dayTotals = (from: string) =>
+  new Map(all<{ day: string; k: number }>('SELECT day, SUM(k) AS k FROM log WHERE day >= ? AND day <= ? GROUP BY day', from, addDays(from, 6)).map((r) => [r.day, r.k]));
+/** Foods logged together share one `at`, which is how they are taken back together. */
+export const stamp = () => new Date().toISOString();
+export const undoLog = (at: string) => { run('DELETE FROM log WHERE at = ?', at); };
+export function addLog(day: string, slot: Slot, food: Food, grams: number, est = false, at = stamp()) {
   const m = macrosFor(food, grams);
   run('INSERT INTO log (day, slot, food_id, name, state, grams, k, p, f, c, cost, est, at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
-    day, slot, food.i, nameOf(food), food.s, grams, m.k, m.p, m.f, m.c, foodCost(food.i, grams), est ? 1 : 0, new Date().toISOString());
+    day, slot, food.i, nameOf(food), food.s, grams, m.k, m.p, m.f, m.c, foodCost(food.i, grams), est ? 1 : 0, at);
+  return at;
 }
 export function addQuick(day: string, slot: Slot, name: string, k: number, p: number) {
-  run('INSERT INTO log (day, slot, food_id, name, state, grams, k, p, f, c, cost, est, at) VALUES (?,?,NULL,?,?,NULL,?,?,0,0,NULL,1,?)', day, slot, name, 's', k, p, new Date().toISOString());
+  const at = stamp();
+  run('INSERT INTO log (day, slot, food_id, name, state, grams, k, p, f, c, cost, est, at) VALUES (?,?,NULL,?,?,NULL,?,?,0,0,NULL,1,?)', day, slot, name, 's', k, p, at);
+  return at;
 }
 export const removeLog = (id: number) => run('DELETE FROM log WHERE id = ?', id);
+export function restoreLog(e: Entry) {
+  const id = one('SELECT 1 AS x FROM log WHERE id = ?', e.id) ? null : e.id;
+  run('INSERT INTO log (id, day, slot, food_id, name, state, grams, k, p, f, c, cost, est, at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)', id, e.day, e.slot, e.food_id, e.name, e.state, e.grams, e.k, e.p, e.f, e.c, e.cost, e.est, e.at);
+}
 export function updateLog(e: Entry, grams: number, slot: Slot) {
   const s = e.grams ? grams / e.grams : 1;
   run('UPDATE log SET grams = ?, slot = ?, k = ?, p = ?, f = ?, c = ?, cost = ? WHERE id = ?', grams, slot, e.k * s, e.p * s, e.f * s, e.c * s, e.cost === null ? null : e.cost * s, e.id);
@@ -66,8 +82,10 @@ export type PastMeal = { day: string; slot: Slot; names: string; k: number; n: n
 export const pastMeals = (today: string) =>
   all<PastMeal>(`SELECT day, slot, GROUP_CONCAT(name, ' · ') AS names, SUM(k) AS k, COUNT(*) AS n FROM log WHERE day >= ? GROUP BY day, slot ORDER BY day DESC, MAX(id) DESC LIMIT 30`, addDays(today, -30));
 export function copyMeal(from: { day: string; slot: Slot }, day: string, slot: Slot) {
+  const at = stamp();
   run(`INSERT INTO log (day, slot, food_id, name, state, grams, k, p, f, c, cost, est, at) SELECT ?, ?, food_id, name, state, grams, k, p, f, c, cost, est, ? FROM log WHERE day = ? AND slot = ? ORDER BY id`,
-    day, slot, new Date().toISOString(), from.day, from.slot);
+    day, slot, at, from.day, from.slot);
+  return at;
 }
 export type Recent = { food_id: string; grams: number; n: number };
 export const recentFoods = () =>
@@ -88,7 +106,6 @@ export function setPrice(id: string, amount: number, grams: number, label: strin
   }
 }
 export const removePrice = (id: string) => run('DELETE FROM prices WHERE food_id = ?', id);
-/** Cost of a food, or of a share of a recipe, from the user's prices. */
 export function foodCost(id: string, grams: number): number | null {
   const prices = getPrices();
   if (id[0] !== 'R') return costOf(id, grams, prices, foods);
@@ -97,7 +114,6 @@ export function foodCost(id: string, grams: number): number | null {
   const c = recipeResult(recipeItems(id), r.cooked, prices, foods).cost;
   return c === null ? null : (c * grams) / r.cooked;
 }
-/** Money used is the priced part of what was logged since Monday. */
 export function weekMoney(day: string) {
   const from = weekStart(day);
   return one<{ used: number; unpriced: number }>('SELECT COALESCE(SUM(cost), 0) AS used, COALESCE(SUM(cost IS NULL), 0) AS unpriced FROM log WHERE day >= ? AND day <= ?', from, addDays(from, 6))!;
@@ -128,3 +144,23 @@ export function removeRecipe(id: string) {
 
 export const getPlan = () => getKv<Plan>('plan');
 export const setPlan = (p: Plan | null) => { setKv('plan', p); setKv('ticks', []); };
+export const newPlan = (p: Plan) => { setKv('eaten', {}); setPlan(p); };
+
+const mealKey = (at: number, n: number) => `${at}-${n}`;
+const eatenMarks = () => getKv<Record<string, string>>('eaten') ?? {};
+export function eatenMeals() {
+  const marks = eatenMarks();
+  const logged = new Set(Object.keys(marks).filter((k) => one('SELECT 1 AS x FROM log WHERE at = ?', marks[k])));
+  return (at: number, n: number) => logged.has(mealKey(at, n));
+}
+export function eatMeal(day: number, n: number) {
+  const plan = getPlan()!, meal = plan.days[day].meals[n], at = stamp();
+  db.withTransactionSync(() => meal.items.forEach((i) => addLog(addDays(plan.start, day), meal.slot, foods.get(i.id)!, i.g, false, at)));
+  setKv('eaten', { ...eatenMarks(), [mealKey(day, n)]: at });
+  return at;
+}
+export function replacePlanDay(day: number, next: Plan['days'][number]) {
+  const plan = getPlan()!;
+  setKv('eaten', Object.fromEntries(Object.entries(eatenMarks()).filter(([k]) => !k.startsWith(`${day}-`))));
+  setPlan({ ...plan, days: plan.days.map((d, i) => (i === day ? next : d)) });
+}
