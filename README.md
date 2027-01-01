@@ -2,7 +2,7 @@
 
 An Android app for losing fat on a budget. Log food, enter the prices you pay, get a meal plan that fits your calories and your money, and ask an AI coach that runs on the phone. It works fully offline: the app has no internet permission.
 
-![Cut: today's food, the meal plan and the coach](docs/cover.png)
+![Cut: today's food, the meal plan, the coach and the weight chart](docs/cover.png)
 
 ## Status
 

@@ -12,6 +12,8 @@ export function planIndex(plan: Plan | null, day: string): number | null {
   return n >= 0 && n < plan.days.length ? n : null;
 }
 
+/** Planned days can land a little above the target, so a small overshoot does not count. */
+export const overTarget = (kcal: number, target: number) => kcal > target * 1.05;
 export const oddWeight = (kg: number, last: number) => Math.abs(kg - last) > last * 0.05;
 
 /** The goal joins the chart once it is within 5 kg. Before that it would squash the line flat. */

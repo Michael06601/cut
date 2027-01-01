@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import Svg, { Circle, Line as Rule, Polyline } from 'react-native-svg';
-import { weekDays, WeighIn, weightChart } from '../core/progress';
+import { overTarget, weekDays, WeighIn, weightChart } from '../core/progress';
 import { dayDate, dayKey, dayLabel, showWeight, Units, weekday } from '../core/units';
 import { Dim, T, tap } from './kit';
 import { C } from './theme';
@@ -12,7 +12,7 @@ export function WeekStrip({ day, eaten, target, onPick }: { day: string; eaten: 
   return (
     <View style={{ flexDirection: 'row', gap: 4 }}>
       {weekDays(day).map((d) => {
-        const k = eaten.get(d) ?? 0, on = d === day, later = d > today, over = k > target;
+        const k = eaten.get(d) ?? 0, on = d === day, later = d > today, over = overTarget(k, target);
         return (
           <Pressable key={d} disabled={later} accessibilityRole="button" accessibilityState={{ selected: on, disabled: later }}
             accessibilityLabel={`${weekday(d)} ${dayDate(d).getDate()}${k ? `, ${Math.round(k)} kcal${over ? ', over target' : ''}` : ', nothing logged'}`}

@@ -1,5 +1,5 @@
 import { makePlan, mealAllergy, Plan } from '../src/core/planner';
-import { oddWeight, planIndex, weekDays, weightChart } from '../src/core/progress';
+import { oddWeight, overTarget, planIndex, weekDays, weightChart } from '../src/core/progress';
 import { money } from '../src/core/units';
 import { FOODS, PROFILE } from './helpers';
 
@@ -22,6 +22,9 @@ test('weight chart copes with one point, and with no change', () => {
 });
 test('flags a weight that is probably mistyped', () => {
   expect(oddWeight(89, 98)).toBe(true); expect(oddWeight(97.2, 98)).toBe(false); expect(oddWeight(980, 98)).toBe(true);
+});
+test('a few calories over the target is not over', () => {
+  expect(overTarget(2181, 2170)).toBe(false); expect(overTarget(2300, 2170)).toBe(true); expect(overTarget(0, 2170)).toBe(false);
 });
 test('naira are whole and other money keeps its cents', () => {
   expect(money(95.39, '₦')).toBe('₦95'); expect(money(61.4, '₦')).toBe('₦61'); expect(money(4.5, '$')).toBe('$4.50'); expect(money(12, '$')).toBe('$12'); expect(money(1250.6, '$')).toBe('$1,251');
