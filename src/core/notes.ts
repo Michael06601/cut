@@ -1,0 +1,27 @@
+/**
+ * Short, general coaching notes. Coach answers from these, and shows them as
+ * written when the model is off or its reply fails the check.
+ */
+export type Note = { on: RegExp; text: string };
+export const NOTES: Note[] = [
+  { on: /hungry|hunger|starving|craving|full(er|ness)?\b|filling/i, text: 'Hunger usually drops when each meal has protein, beans or vegetables, and a big portion of low-calorie food such as cabbage, ugu or okra. Drink water first, sleep enough, and keep your meals at regular times. If you are very hungry for days, eat at your maintenance calories for a day and carry on.' },
+  { on: /plateau|not losing|stopped losing|no change|weight (is )?(stuck|same|went up|gone up|increase)|gain(ed|ing)? weight|scale/i, text: 'Weight jumps up and down with salt, water, a late meal or a period, so one week can hide real fat loss. Compare weekly averages, not single days. If the average has not moved for three weeks, check that oil, drinks, snacks and tastes while cooking are being weighed.' },
+  { on: /walk(ing)?\b.*run|run(ning)?\b.*walk|cardio|start running|jog/i, text: 'Start with walking, then add short, slow runs between walks. You should be able to speak in full sentences. Walking is easier on your knees and still counts, so build up over weeks and rest if a joint hurts.' },
+  { on: /oil|fry|fried|frying/i, text: 'Oil is the easiest place to lose control, because a small splash holds a lot of calories. Measure it with a spoon or weigh the bottle before and after. Boil, steam, roast or grill when you can.' },
+  { on: /garri|gari|eba|swallow|fufu|amala|semo|pounded|carb|rice|yam|bread|starch/i, text: 'No carb food is bad on its own. Garri, rice, yam and bread fit your plan when you weigh them and leave room for protein and vegetables. Weigh garri dry, before you add water.' },
+  { on: /protein/i, text: 'Spread protein over the day instead of leaving it all for dinner. Beans, eggs, sardines, titus and chicken are the usual cheap choices here. Enter your prices, and the app shows which one gives you the most protein for your money.' },
+  { on: /cheap|budget|afford|expensive|money|cost/i, text: 'Beans, eggs, garri, cabbage and seasonal greens stretch money the furthest. Cook one pot for two days, buy bigger packs of food that keeps, and use the cheaper swaps in the Plan tab.' },
+  { on: /belly|tummy|stomach fat|spot|abs\b|love handle/i, text: 'You cannot choose where fat comes off first. Exercises like sit-ups make the muscle stronger but do not burn the fat above it. A steady calorie deficit brings your waist down over time, so measure it every two weeks.' },
+  { on: /cheat|party|owambe|wedding|eat(ing)? out|restaurant|buka|christmas|new year|celebrat/i, text: 'One party does not undo your work. Eat protein earlier in the day, take one plate, choose the food you really want, and log your best estimate. Go back to your normal target at the next meal.' },
+  { on: /alcohol|beer|wine|drink(ing|s)?\b.*(beer|alcohol|out)|soft drink|coke|soda|malt|juice|sugar/i, text: 'Drinks add calories without filling you up. Water is the best everyday choice. If you have beer, malt or a soft drink, log it and keep it to one.' },
+  { on: /sleep|tired|energy|weak\b|stress/i, text: 'Poor sleep makes you hungrier and makes training feel harder. Aim for 7 to 9 hours at regular times. If you stay tired for more than two weeks even with good sleep and food, see a doctor.' },
+  { on: /sore|muscle pain|recover|rest day/i, text: 'Some soreness for a day or two after new exercise is normal. Light walking helps. Sharp pain, swelling or pain in a joint is different, so stop that exercise and get it checked if it does not settle.' },
+  { on: /how (fast|quick|long)|how many (kg|weeks|months)|goal date|faster|speed up/i, text: 'A steady pace of up to 1% of your weight a week protects your muscle and is easier to keep up. Cutting harder usually ends in overeating. The first week often drops faster because of water.' },
+  { on: /late|night|after \d|time (to|should)|when should/i, text: 'The time you eat matters much less than how much you eat in the day. Eating at night is fine if it fits your target. If you snack at night out of habit, plan a small protein snack for it.' },
+  { on: /muscle|physique|push.?up|squat|strength|train|workout|exercise/i, text: 'Bodyweight training two or three days a week, with enough protein, helps you keep muscle while you lose fat. Do each move with control, and make it harder only when you reach the top of your reps with good form.' },
+  { on: /missed|bad day|give up|motivat|lazy|fail|ashamed|discourag/i, text: 'One missed day changes almost nothing. Do the smallest next step today: log one meal or walk for ten minutes. Doing it most days is what works.' },
+  { on: /water|hydrat/i, text: 'Drink when you are thirsty and a bit more when it is hot or you exercise. Pale yellow urine is a good sign. Water has no calories and can take the edge off hunger.' },
+  { on: /weigh|raw|cooked|gram|log/i, text: 'Weigh food the same way as the entry you pick. Raw rice and boiled rice have very different calories for the same grams, because cooked rice holds water. Raw or dry weight is the most accurate.' },
+  { on: /blood (group|type)/i, text: 'Studies have not shown that eating for your blood group helps weight loss. The app stores yours for your records only and does not use it.' },
+];
+export const notesFor = (q: string, max = 1): Note[] => NOTES.filter((n) => n.on.test(q)).slice(0, max);

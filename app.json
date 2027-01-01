@@ -1,0 +1,27 @@
+{
+  "expo": {
+    "name": "Cut",
+    "slug": "cut",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "backgroundColor": "#15120F",
+    "platforms": ["android"],
+    "android": {
+      "package": "app.cut.personal",
+      "versionCode": 1,
+      "allowBackup": false,
+      "adaptiveIcon": { "foregroundImage": "./assets/icon-front.png", "monochromeImage": "./assets/icon-mono.png", "backgroundColor": "#15120F" },
+      "blockedPermissions": [
+        "android.permission.INTERNET", "android.permission.ACCESS_NETWORK_STATE", "android.permission.ACCESS_WIFI_STATE",
+        "android.permission.READ_EXTERNAL_STORAGE", "android.permission.WRITE_EXTERNAL_STORAGE", "android.permission.SYSTEM_ALERT_WINDOW"
+      ]
+    },
+    "plugins": [
+      "expo-sqlite", "expo-font", "expo-sharing",
+      ["expo-build-properties", { "android": { "buildArchs": ["arm64-v8a", "x86_64"], "extraProguardRules": "-keep class com.rnllama.** { *; }" } }],
+      "./plugins/android.js"
+    ]
+  }
+}
